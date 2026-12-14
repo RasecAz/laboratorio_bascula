@@ -6,8 +6,8 @@ from flask import Flask, jsonify, request
 app = Flask(__name__)
 
 TARAS = {
-    "F1": 17.0,
-    "F2": 18.0,
+    "F1": 18.0,
+    "F2": 17.0,
     "F3": 20.0,
     "F4": 27.0,
     "F5": 29.0,
@@ -22,7 +22,7 @@ estado = {
     "baudrate": 9600,
     "peso_bruto": 0.0,
     "tecla_tara": "F1",
-    "tara_kg": 17.0,
+    "tara_kg": 18.0,
     "peso_neto": 0.0,
     "identificada": False,
 }
@@ -272,7 +272,7 @@ def visor_industrial():
 
     <div class="display" id="displayBruto">0.00<span>kg</span></div>
 
-    <div class="guia">F1:17kg | F2:18kg | F3:20kg | F4:27kg | F5:29kg (Alt+1..5)</div>
+    <div class="guia">F1:18kg | F2:17kg | F3:20kg | F4:27kg | F5:29kg (Alt+1..5)</div>
 
     <div class="lab-bar">
       <input id="inpBruto" type="number" step="0.01" value="0" />
@@ -284,7 +284,7 @@ def visor_industrial():
   </div>
 
   <script>
-    const TARAS = { F1: 17, F2: 18, F3: 20, F4: 27, F5: 29 };
+    const TARAS = { F1: 18, F2: 17, F3: 20, F4: 27, F5: 29 };
     const ALT_MAP = { "1": "F1", "2": "F2", "3": "F3", "4": "F4", "5": "F5" };
     let brutoActual = 0.0;
     let timerFlotante = null;

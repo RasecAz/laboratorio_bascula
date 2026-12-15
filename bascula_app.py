@@ -6,6 +6,7 @@ from flask import Flask, jsonify, request
 app = Flask(__name__)
 
 TARAS = {
+    "F0": 0.0,
     "F1": 18.0,
     "F2": 17.0,
     "F3": 20.0,
@@ -21,8 +22,8 @@ estado = {
     "puerto": "",
     "baudrate": 9600,
     "peso_bruto": 0.0,
-    "tecla_tara": "F1",
-    "tara_kg": 18.0,
+    "tecla_tara": "F0",
+    "tara_kg": 0.0,
     "peso_neto": 0.0,
     "identificada": False,
     "taras_pendientes": [],
@@ -151,7 +152,13 @@ def aplicar_tara():
         if estado["bruto_operacion"] is None:
             estado["bruto_operacion"] = float(estado["peso_bruto"])
             estado["taras_pendientes"] = []
-        estado["taras_pendientes"].append({"tecla": tecla, "tara_kg": TARAS[tecla]})
+        if tecla == "F0":
+            estado["taras_pendientes"] = [{"tecla": "F0", "tara_kg": 0.0}]
+        else:
+            estado["taras_pendientes"] = [
+                x for x in estado["taras_pendientes"] if x["tecla"] != "F0"
+            ]
+            estado["taras_pendientes"].append({"tecla": tecla, "tara_kg": TARAS[tecla]})
         estado["tecla_tara"] = tecla
         estado["tara_kg"] = round(sum(x["tara_kg"] for x in estado["taras_pendientes"]), 2)
         bruto = float(estado["bruto_operacion"])
@@ -164,7 +171,9 @@ def cancelar_operacion():
     with _lock:
         estado["taras_pendientes"] = []
         estado["bruto_operacion"] = None
+        estado["tecla_tara"] = "F0"
         estado["tara_kg"] = 0.0
+        recalcular_sin_lock()
         return jsonify({"ok": True})
 
 
@@ -187,9 +196,11 @@ def confirmar_operacion():
         }
         estado["ultima_confirmacion"] = confirmacion
         estado["peso_neto"] = neto
-        estado["tara_kg"] = tara_total
+        estado["tecla_tara"] = "F0"
+        estado["tara_kg"] = 0.0
         estado["taras_pendientes"] = []
         estado["bruto_operacion"] = None
+        recalcular_sin_lock()
         return jsonify(confirmacion)
 
 
@@ -316,7 +327,7 @@ def visor_industrial():
 
     <div class="display" id="displayBruto">0.00<span>kg</span></div>
 
-    <div class="guia">F1:18kg | F2:17kg | F3:20kg | F4:27kg | F5:29kg (Alt+1..5)</div>
+    <div class="guia">0/F0: sin estiba | F1:18kg | F2:17kg | F3:20kg | F4:27kg | F5:29kg (Alt+0..5)</div>
 
     <div class="lab-bar">
       <input id="inpBruto" type="number" step="0.01" value="0" />
@@ -328,8 +339,8 @@ def visor_industrial():
   </div>
 
   <script>
-    const TARAS = { F1: 18, F2: 17, F3: 20, F4: 27, F5: 29 };
-    const ALT_MAP = { "1": "F1", "2": "F2", "3": "F3", "4": "F4", "5": "F5" };
+    const TARAS = { F0: 0, F1: 18, F2: 17, F3: 20, F4: 27, F5: 29 };
+    const ALT_MAP = { "0": "F0", "1": "F1", "2": "F2", "3": "F3", "4": "F4", "5": "F5" };
     let brutoActual = 0.0;
     let operacionPendiente = false;
 
@@ -339,7 +350,15 @@ def visor_industrial():
       const bruto = Number(data.bruto_operacion ?? data.peso_bruto ?? 0);
       const total = taras.reduce((s, x) => s + Number(x.tara_kg), 0);
       const neto = Math.max(0, bruto - total);
-      const detalle = taras.map(x => `${x.tecla} (${x.tara_kg} kg)`).join(" + ");
+      const cantidades = {};
+      taras.forEach(x => {
+        cantidades[x.tecla] = (cantidades[x.tecla] || 0) + 1;
+      });
+      const detalle = Object.entries(cantidades).map(([tecla, cantidad]) => {
+        if (tecla === "F0") return "Sin estiba (tara 0 kg)";
+        const peso = taras.filter(x => x.tecla === tecla).reduce((s, x) => s + Number(x.tara_kg), 0);
+        return `${tecla} × ${cantidad} (${peso.toFixed(2)} kg)`;
+      }).join(" + ");
       box.innerHTML = `<div>${bruto.toFixed(2)} − ${total.toFixed(2)} = ${neto.toFixed(2)} kg</div><div class="detalle">${detalle}</div><div class="acciones">ENTER: confirmar y enviar · ESC: cancelar</div>`;
       box.style.display = taras.length ? "block" : "none";
       operacionPendiente = taras.length > 0;
@@ -395,7 +414,11 @@ def visor_industrial():
     }
 
     window.addEventListener("keydown", async (e) => {
-      const tecla = TARAS[e.key] !== undefined ? e.key : (e.altKey && !e.ctrlKey && !e.metaKey ? ALT_MAP[e.key] : null);
+      const tecla = (e.key === "0" || e.key === "F0")
+        ? "F0"
+        : (TARAS[e.key] !== undefined
+          ? e.key
+          : (e.altKey && !e.ctrlKey && !e.metaKey ? ALT_MAP[e.key] : null));
       if (tecla) {
         e.preventDefault(); e.stopPropagation();
         try { const d = await enviarAccion("/tara", { tecla }); mostrarFlotante(d); }

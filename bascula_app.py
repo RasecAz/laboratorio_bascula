@@ -407,9 +407,10 @@ def visor_industrial():
     }
 
     window.addEventListener("keydown", async (e) => {
-      // Acepta el 0 de la fila superior y el 0 del teclado numérico.
-      const esCero = e.key === "0" || e.code === "Numpad0";
-      const tecla = esCero
+      // F0 solo se activa con Alt+0 para no interferir al escribir pesos como 20.
+      const esCeroConAlt = e.altKey && !e.ctrlKey && !e.metaKey &&
+        (e.key === "0" || e.code === "Numpad0");
+      const tecla = esCeroConAlt
         ? "F0"
         : (TARAS[e.key] !== undefined && e.key !== "F0"
             ? e.key
